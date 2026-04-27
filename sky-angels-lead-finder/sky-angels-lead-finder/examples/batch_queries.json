@@ -1,0 +1,38 @@
+[
+  {
+    "keyword": "idraulico",
+    "city": "Carmagnola",
+    "radius_km": 15,
+    "max_results": 20
+  },
+  {
+    "keyword": "elettricista",
+    "city": "Carmagnola",
+    "radius_km": 15,
+    "max_results": 20
+  },
+  {
+    "keyword": "serramenti",
+    "city": "Carmagnola",
+    "radius_km": 15,
+    "max_results": 15
+  },
+  {
+    "keyword": "dentista",
+    "city": "Carmagnola",
+    "radius_km": 20,
+    "max_results": 20
+  },
+  {
+    "keyword": "ristorante",
+    "city": "Carmagnola",
+    "radius_km": 10,
+    "max_results": 20
+  },
+  {
+    "keyword": "parrucchiere",
+    "city": "Carmagnola",
+    "radius_km": 10,
+    "max_results": 15
+  }
+]

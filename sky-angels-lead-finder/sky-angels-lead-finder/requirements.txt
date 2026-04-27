@@ -1,0 +1,21 @@
+# ─── Core ────────────────────────────────────────────────────────────────────
+httpx>=0.27.0            # HTTP client async (Places API, siti web)
+python-dotenv>=1.0.0     # Caricamento .env
+beautifulsoup4>=4.12.0   # Parsing HTML per enrichment siti
+lxml>=5.0.0              # Parser HTML veloce per BeautifulSoup
+
+# ─── API Server (per integrazione n8n) ───────────────────────────────────────
+fastapi>=0.111.0         # Framework API REST
+uvicorn[standard]>=0.30.0  # ASGI server
+
+# ─── Export ───────────────────────────────────────────────────────────────────
+gspread>=6.0.0           # Google Sheets API
+google-auth>=2.29.0      # Autenticazione Google (service account)
+google-auth-httplib2>=0.2.0
+
+# ─── AI Providers (scegli uno o entrambi, o nessuno) ─────────────────────────
+openai>=1.30.0           # OpenAI GPT (per generazione messaggi)
+anthropic>=0.26.0        # Anthropic Claude (alternativa OpenAI)
+
+# ─── Utilità ──────────────────────────────────────────────────────────────────
+pydantic>=2.7.0          # Validazione dati (usato da FastAPI)

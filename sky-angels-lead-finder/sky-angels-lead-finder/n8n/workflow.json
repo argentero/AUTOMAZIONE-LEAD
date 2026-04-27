@@ -1,0 +1,308 @@
+{
+  "name": "Sky Angels — Lead Finder Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sky-angels-search",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "sky-angels-search"
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "keyword",
+              "value": "={{ $json.body.keyword || 'idraulico' }}"
+            },
+            {
+              "name": "city",
+              "value": "={{ $json.body.city || 'Carmagnola' }}"
+            }
+          ],
+          "number": [
+            {
+              "name": "radius_km",
+              "value": "={{ $json.body.radius_km || 15 }}"
+            },
+            {
+              "name": "max_results",
+              "value": "={{ $json.body.max_results || 20 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-params",
+      "name": "Prepara Parametri",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={\n  \"keyword\": \"{{ $json.keyword }}\",\n  \"city\": \"{{ $json.city }}\",\n  \"radius_km\": {{ $json.radius_km }},\n  \"max_results\": {{ $json.max_results }},\n  \"export_csv\": true,\n  \"export_sheets\": true,\n  \"skip_messages\": false\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "call-lead-finder",
+      "name": "Chiama Lead Finder API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-high-priority",
+              "leftValue": "={{ $json.stats.high_priority }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-priority",
+      "name": "Ci sono lead alta priorità?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $env.GOOGLE_SHEETS_SPREADSHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Lead",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": ["Place ID"],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "google-sheets-save",
+      "name": "Salva su Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1120, 200],
+      "notes": "Nota: il salvataggio su Google Sheets è già gestito dall'API Python. Questo nodo è opzionale per doppia sicurezza."
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=🔔 *Sky Angels Lead Finder*\n\n✅ Scansione completata per: *{{ $('Prepara Parametri').item.json.keyword }}* a *{{ $('Prepara Parametri').item.json.city }}*\n\n📊 *Risultati:*\n• Lead totali: {{ $json.stats.processed }}\n• 🔴 Alta priorità: {{ $json.stats.high_priority }}\n• 🟡 Media priorità: {{ $json.stats.medium_priority }}\n• 🟢 Bassa priorità: {{ $json.stats.low_priority }}\n• Con sito web: {{ $json.stats.with_website }}\n• Con email: {{ $json.stats.with_email }}\n\n⏱️ Tempo: {{ $json.stats.duration_seconds }}s",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "telegram-notify-high",
+      "name": "Notifica Telegram — Alta Priorità",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1120, 380],
+      "notes": "Invia notifica solo se ci sono lead ad alta priorità"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=ℹ️ *Sky Angels Lead Finder*\n\nScansione completata per *{{ $('Prepara Parametri').item.json.keyword }}* a *{{ $('Prepara Parametri').item.json.city }}*\n\nNessun lead ad alta priorità trovato.\n• Lead totali: {{ $json.stats.processed }}\n• Media priorità: {{ $json.stats.medium_priority }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "telegram-notify-normal",
+      "name": "Notifica Telegram — Nessuna Alta Priorità",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1120, 500]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Chiama Lead Finder API').item.json) }}"
+      },
+      "id": "webhook-response",
+      "name": "Risposta Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule — Ogni Lunedì 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 520],
+      "notes": "Trigger alternativo per esecuzione automatica settimanale"
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/batch",
+        "sendBody": true,
+        "contentType": "json",
+        "body": "{\n  \"queries\": [\n    {\"keyword\": \"idraulico\", \"city\": \"Carmagnola\", \"max_results\": 20},\n    {\"keyword\": \"elettricista\", \"city\": \"Carmagnola\", \"max_results\": 20},\n    {\"keyword\": \"dentista\", \"city\": \"Carmagnola\", \"max_results\": 15}\n  ],\n  \"export_csv\": true,\n  \"export_sheets\": true\n}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "batch-call",
+      "name": "Batch Settimanale",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 520]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepara Parametri",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepara Parametri": {
+      "main": [
+        [
+          {
+            "node": "Chiama Lead Finder API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chiama Lead Finder API": {
+      "main": [
+        [
+          {
+            "node": "Ci sono lead alta priorità?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ci sono lead alta priorità?": {
+      "main": [
+        [
+          {
+            "node": "Notifica Telegram — Alta Priorità",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notifica Telegram — Nessuna Alta Priorità",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notifica Telegram — Alta Priorità": {
+      "main": [
+        [
+          {
+            "node": "Risposta Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notifica Telegram — Nessuna Alta Priorità": {
+      "main": [
+        [
+          {
+            "node": "Risposta Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule — Ogni Lunedì 08:00": {
+      "main": [
+        [
+          {
+            "node": "Batch Settimanale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "sky-angels",
+      "id": "sky-angels"
+    },
+    {
+      "name": "lead-generation",
+      "id": "lead-generation"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1.0.0",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "sky-angels-lead-finder"
+  },
+  "id": "sky-angels-lead-finder-workflow",
+  "active": false
+}
